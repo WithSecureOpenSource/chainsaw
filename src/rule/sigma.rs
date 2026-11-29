@@ -452,7 +452,7 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
                 match s.as_endswith() {
                     Some(s) => Yaml::String(s),
                     None => Yaml::String(format!(
-                        "i?{}$",
+                        "i?(?s){}$",
                         s.as_regex(true)
                             .expect("unsupported regex")
                             .strip_prefix("i?")
@@ -475,7 +475,7 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
                 match s.as_startswith() {
                     Some(s) => Yaml::String(s),
                     None => Yaml::String(format!(
-                        "i?^{}",
+                        "i?(?s)^{}",
                         s.as_regex(true)
                             .expect("unsupported regex")
                             .strip_prefix("i?")
@@ -487,7 +487,7 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
                     Some(s) => s,
                     None => {
                         if let Some(r) = s.as_regex(true) {
-                            format!("i?^{}$", r.strip_prefix("i?").expect("invalid regex"))
+                            format!("i?(?s)^{}$", r.strip_prefix("i?").expect("invalid regex"))
                         } else {
                             return Err(anyhow!(s.to_owned()).context("unsupported match"));
                         }
@@ -1166,9 +1166,9 @@ mod tests {
     fn test_anchors_regex() {
         let rule = r#"
             array:
-            - i?^a.c.*$
-            - i?^.*a.c$
-            - i?^a.c$
+            - i?(?s)^a.c.*$
+            - i?(?s)^.*a.c$
+            - i?(?s)^a.c$
         "#;
         let expected: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
 
@@ -1184,7 +1184,7 @@ mod tests {
 
         let rule = r#"
             foo:
-            - i?^a.c
+            - i?(?s)^a.c
         "#;
         let expected: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
 
@@ -1199,7 +1199,7 @@ mod tests {
 
         let rule = r#"
             bar:
-            - i?a.c$
+            - i?(?s)a.c$
         "#;
         let expected: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
 
