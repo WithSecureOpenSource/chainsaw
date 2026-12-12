@@ -497,10 +497,7 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
             };
             s
         }
-        // Sigma compares values as strings, and EVTX gives the same field as a boolean or a
-        // string depending on the provider (Sysmon `Initiated` vs `Signed`). Match booleans as
-        // strings so that they work with fields mapped through `str(...)`.
-        Yaml::Bool(b) => parse_identifier(&Yaml::String(b.to_string()), modifiers)?,
+        Yaml::Bool(b) => Yaml::String(format!("i{}", b)),
         _ => value.clone(),
     };
     Ok(v)
