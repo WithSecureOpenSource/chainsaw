@@ -409,7 +409,8 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
             Yaml::Sequence(scratch)
         }
         Yaml::String(s) => {
-            let s = if modifiers.contains("base64") {
+            
+            if modifiers.contains("base64") {
                 let mut remaining = modifiers.clone();
                 let _ = remaining.remove("base64");
                 let encoded = base64::engine::general_purpose::STANDARD.encode(s);
@@ -494,8 +495,7 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
                     }
                 };
                 Yaml::String(s)
-            };
-            s
+            }
         }
         Yaml::Bool(b) => Yaml::String(format!("i{}", b)),
         _ => value.clone(),

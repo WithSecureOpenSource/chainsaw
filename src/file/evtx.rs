@@ -28,19 +28,14 @@ impl Parser {
         // HACK: Normalise #text to always be an array!
         //self.inner.records_json_value()
         self.inner.records_json_value().map(|mut result| {
-            if let Ok(value) = result.as_mut() {
-                if let Some(event) = value.data.get_mut("Event") {
-                    if let Some(event_data) = event.get_mut("EventData") {
-                        if let Some(data) = event_data.get_mut("Data") {
-                            if let Some(text) = data.get_mut("#text") {
-                                if text.is_string() {
+            if let Ok(value) = result.as_mut()
+                && let Some(event) = value.data.get_mut("Event")
+                    && let Some(event_data) = event.get_mut("EventData")
+                        && let Some(data) = event_data.get_mut("Data")
+                            && let Some(text) = data.get_mut("#text")
+                                && text.is_string() {
                                     *text = Json::Array(vec![text.to_owned()]);
                                 }
-                            }
-                        }
-                    }
-                }
-            }
             result
         })
     }
