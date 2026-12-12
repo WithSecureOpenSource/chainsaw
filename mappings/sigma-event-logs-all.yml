@@ -440,7 +440,7 @@ groups:
         to: Event.EventData.DestinationIp
         visible: false
       - from: DestinationIsIpv6
-        to: Event.EventData.DestinationIsIpv6
+        to: str(Event.EventData.DestinationIsIpv6)
         visible: false
       - from: DestinationPort
         to: Event.EventData.DestinationPort
@@ -509,7 +509,7 @@ groups:
         to: Event.EventData.Imphash
         visible: false
       - from: Initiated
-        to: Event.EventData.Initiated
+        to: str(Event.EventData.Initiated)
         visible: false
       - from: IntegrityLevel
         to: Event.EventData.IntegrityLevel
@@ -711,6 +711,9 @@ groups:
         visible: false
       - from: SourceIp
         to: Event.EventData.SourceIp
+        visible: false
+      - from: SourceIsIpv6
+        to: str(Event.EventData.SourceIsIpv6)
         visible: false
       - from: SourcePort
         to: Event.EventData.SourcePort

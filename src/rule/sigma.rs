@@ -497,6 +497,10 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
             };
             s
         }
+        // Sigma compares values as strings, and EVTX gives the same field as a boolean or a
+        // string depending on the provider (Sysmon `Initiated` vs `Signed`). Match booleans as
+        // strings so that they work with fields mapped through `str(...)`.
+        Yaml::Bool(b) => parse_identifier(&Yaml::String(b.to_string()), modifiers)?,
         _ => value.clone(),
     };
     Ok(v)
@@ -1240,6 +1244,32 @@ mod tests {
             string: abcd
         "#;
         let yaml: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
+        let yaml = parse_identifier(&yaml, &HashSet::new()).unwrap();
+        assert_eq!(yaml, expected);
+    }
+
+    #[test]
+    fn test_parse_identifier_bool() {
+        let expected: serde_yaml::Value = serde_yaml::from_str(
+            r#"
+            initiated: itrue
+            signed: ifalse
+            list:
+            - itrue
+            - ifalse
+        "#,
+        )
+        .unwrap();
+        let yaml: serde_yaml::Value = serde_yaml::from_str(
+            r#"
+            initiated: true
+            signed: false
+            list:
+            - true
+            - false
+        "#,
+        )
+        .unwrap();
         let yaml = parse_identifier(&yaml, &HashSet::new()).unwrap();
         assert_eq!(yaml, expected);
     }

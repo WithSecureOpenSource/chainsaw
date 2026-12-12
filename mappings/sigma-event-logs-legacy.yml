@@ -88,11 +88,11 @@ groups:
         to: Event.EventData.DestinationHostname
       - name: Destination Is IPv6
         from: DestinationIsIpv6
-        to: Event.EventData.DestinationIsIpv6
+        to: str(Event.EventData.DestinationIsIpv6)
         visible: false
       - name: Initiated
         from: Initiated
-        to: Event.EventData.Initiated
+        to: str(Event.EventData.Initiated)
       - name: Source Port
         from: SourcePort
         to: Event.EventData.SourcePort
