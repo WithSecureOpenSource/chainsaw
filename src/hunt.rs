@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
 // https://github.com/rust-lang/rust/issues/74465
 use once_cell::sync::OnceCell;
@@ -454,12 +454,15 @@ impl HunterBuilder {
                 };
                 from = Some(local.with_timezone(&Utc));
             } else if local {
-                from = Some(match Utc.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
-                    None => {
-                        anyhow::bail!("failed to localise timestamp");
+                from = Some(
+                    match Local.from_local_datetime(&timestamp).single() {
+                        Some(l) => l,
+                        None => {
+                            anyhow::bail!("failed to localise timestamp");
+                        }
                     }
-                });
+                    .with_timezone(&Utc),
+                );
             } else {
                 from = Some(Utc.from_utc_datetime(&timestamp));
             }
@@ -474,12 +477,15 @@ impl HunterBuilder {
                 };
                 to = Some(local.with_timezone(&Utc));
             } else if local {
-                to = Some(match Utc.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
-                    None => {
-                        anyhow::bail!("failed to localise timestamp");
+                to = Some(
+                    match Local.from_local_datetime(&timestamp).single() {
+                        Some(l) => l,
+                        None => {
+                            anyhow::bail!("failed to localise timestamp");
+                        }
                     }
-                });
+                    .with_timezone(&Utc),
+                );
             } else {
                 to = Some(Utc.from_utc_datetime(&timestamp));
             }

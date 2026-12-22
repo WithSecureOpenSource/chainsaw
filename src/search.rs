@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
 use regex::{RegexSet, RegexSetBuilder};
 use serde_json::Value as Json;
@@ -205,12 +205,15 @@ impl SearcherBuilder {
                 };
                 from = Some(local.with_timezone(&Utc));
             } else if local {
-                from = Some(match Utc.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
-                    None => {
-                        anyhow::bail!("failed to localise timestamp");
+                from = Some(
+                    match Local.from_local_datetime(&timestamp).single() {
+                        Some(l) => l,
+                        None => {
+                            anyhow::bail!("failed to localise timestamp");
+                        }
                     }
-                });
+                    .with_timezone(&Utc),
+                );
             } else {
                 from = Some(Utc.from_utc_datetime(&timestamp));
             }
@@ -225,12 +228,15 @@ impl SearcherBuilder {
                 };
                 to = Some(local.with_timezone(&Utc));
             } else if local {
-                to = Some(match Utc.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
-                    None => {
-                        anyhow::bail!("failed to localise timestamp");
+                to = Some(
+                    match Local.from_local_datetime(&timestamp).single() {
+                        Some(l) => l,
+                        None => {
+                            anyhow::bail!("failed to localise timestamp");
+                        }
                     }
-                });
+                    .with_timezone(&Utc),
+                );
             } else {
                 to = Some(Utc.from_utc_datetime(&timestamp));
             }
@@ -340,5 +346,39 @@ impl Searcher {
             reader,
             searcher: &self.inner,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_flag_interprets_from_and_to_in_local_timezone() {
+        let from_naive = NaiveDateTime::parse_from_str("2026-06-15T10:00:00", "%Y-%m-%dT%H:%M:%S")
+            .expect("valid from");
+        let to_naive = NaiveDateTime::parse_from_str("2026-06-15T12:00:00", "%Y-%m-%dT%H:%M:%S")
+            .expect("valid to");
+
+        let searcher = Searcher::builder()
+            .local(true)
+            .from(from_naive)
+            .to(to_naive)
+            .build()
+            .expect("build searcher");
+
+        let expected_from = Local
+            .from_local_datetime(&from_naive)
+            .single()
+            .expect("unambiguous local from")
+            .with_timezone(&Utc);
+        let expected_to = Local
+            .from_local_datetime(&to_naive)
+            .single()
+            .expect("unambiguous local to")
+            .with_timezone(&Utc);
+
+        assert_eq!(searcher.inner.from, Some(expected_from));
+        assert_eq!(searcher.inner.to, Some(expected_to));
     }
 }
