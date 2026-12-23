@@ -55,7 +55,7 @@ impl Iterator for Iter<'_> {
                             Some(value) => match value.as_str() {
                                 Some(timestamp) => NaiveDateTime::parse_from_str(
                                     timestamp,
-                                    "%Y-%m-%dT%H:%M:%S%.6fZ",
+                                    "%Y-%m-%dT%H:%M:%S%.fZ",
                                 ),
                                 None => continue,
                             },
