@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
 // https://github.com/rust-lang/rust/issues/74465
 use once_cell::sync::OnceCell;
@@ -446,40 +446,38 @@ impl HunterBuilder {
         let mut to = None;
         if let Some(timestamp) = self.from {
             if let Some(timezone) = self.timezone {
-                let local = match timezone.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
+                from = match timezone.from_local_datetime(&timestamp).single() {
+                    Some(l) => Some(l.with_timezone(&Utc)),
                     None => {
                         anyhow::bail!("failed to localise timestamp");
                     }
                 };
-                from = Some(local.with_timezone(&Utc));
             } else if local {
-                from = Some(match Utc.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
+                from = match Local.from_local_datetime(&timestamp).single() {
+                    Some(l) => Some(l.with_timezone(&Utc)),
                     None => {
                         anyhow::bail!("failed to localise timestamp");
                     }
-                });
+                };
             } else {
                 from = Some(Utc.from_utc_datetime(&timestamp));
             }
         }
         if let Some(timestamp) = self.to {
             if let Some(timezone) = self.timezone {
-                let local = match timezone.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
+                to = match timezone.from_local_datetime(&timestamp).single() {
+                    Some(l) => Some(l.with_timezone(&Utc)),
                     None => {
                         anyhow::bail!("failed to localise timestamp");
                     }
                 };
-                to = Some(local.with_timezone(&Utc));
             } else if local {
-                to = Some(match Utc.from_local_datetime(&timestamp).single() {
-                    Some(l) => l,
+                to = match Local.from_local_datetime(&timestamp).single() {
+                    Some(l) => Some(l.with_timezone(&Utc)),
                     None => {
                         anyhow::bail!("failed to localise timestamp");
                     }
-                });
+                };
             } else {
                 to = Some(Utc.from_utc_datetime(&timestamp));
             }
