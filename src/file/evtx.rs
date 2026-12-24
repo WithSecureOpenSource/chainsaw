@@ -30,12 +30,13 @@ impl Parser {
         self.inner.records_json_value().map(|mut result| {
             if let Ok(value) = result.as_mut()
                 && let Some(event) = value.data.get_mut("Event")
-                    && let Some(event_data) = event.get_mut("EventData")
-                        && let Some(data) = event_data.get_mut("Data")
-                            && let Some(text) = data.get_mut("#text")
-                                && text.is_string() {
-                                    *text = Json::Array(vec![text.to_owned()]);
-                                }
+                && let Some(event_data) = event.get_mut("EventData")
+                && let Some(data) = event_data.get_mut("Data")
+                && let Some(text) = data.get_mut("#text")
+                && text.is_string()
+            {
+                *text = Json::Array(vec![text.to_owned()]);
+            }
             result
         })
     }

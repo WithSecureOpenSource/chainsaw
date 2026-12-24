@@ -238,6 +238,12 @@ impl Match for String {
         Some(format!("i*{}", unescape(self)))
     }
     fn as_match(&self) -> Option<String> {
+        if self.starts_with('\'') && self.ends_with('\'') {
+            return Some(format!("i\"{}\"", unescape(self)));
+        }
+        if self.starts_with('"') && self.ends_with('"') {
+            return Some(format!("i\'{}\'", unescape(self)));
+        }
         let len = self.len();
         if len > 1 {
             let mut start = 0;
@@ -263,6 +269,9 @@ impl Match for String {
             if self[start..end].contains('*') || self[start..end].contains('?') {
                 return None;
             }
+        }
+        if self.starts_with(['=', '<', '>']) {
+            return Some(format!("i'{}'", unescape(self)));
         }
         Some(format!("i{}", unescape(self)))
     }
@@ -409,7 +418,6 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
             Yaml::Sequence(scratch)
         }
         Yaml::String(s) => {
-            
             if modifiers.contains("base64") {
                 let mut remaining = modifiers.clone();
                 let _ = remaining.remove("base64");
@@ -1104,6 +1112,19 @@ mod tests {
 
         let x = "*\\\\foobar*".to_owned();
         assert_eq!(x.as_match().unwrap(), "i*\\foobar*");
+
+        let x = "\"foobar\"".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i'\"foobar\"'");
+
+        let x = "'foobar'".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i\"'foobar'\"");
+
+        let x = "=1".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i'=1'");
+        let x = "<1".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i'<1'");
+        let x = ">1".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i'>1'");
 
         // NOTE: These are none as we need to write regex to support them...
         let x = "foo*bar".to_owned();
