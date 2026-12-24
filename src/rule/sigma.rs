@@ -264,7 +264,13 @@ impl Match for String {
                 return None;
             }
         }
-        Some(format!("i{}", unescape(self)))
+        let value = unescape(self);
+        // NOTE: Tau strips one pair of surrounding quotes and reads leading comparison operators, so
+        // we quote such values to keep them literal.
+        if value.starts_with(['"', '\'', '=', '<', '>']) && !value.ends_with('*') {
+            return Some(format!("i\"{}\"", value));
+        }
+        Some(format!("i{}", value))
     }
     fn as_regex(&self, convert: bool) -> Option<String> {
         if convert {
@@ -1110,6 +1116,35 @@ mod tests {
         assert!(x.as_match().is_none());
         let x = "foo?bar".to_owned();
         assert!(x.as_match().is_none());
+    }
+
+    #[test]
+    fn test_match_literal() {
+        use tau_engine::core::parser::{IdentifierParser, Pattern};
+
+        for x in [
+            "\"C:\\foo bar.exe\"",
+            "'foo'",
+            "\"",
+            "'",
+            "\"\"",
+            "\"foo\" bar",
+            "=1",
+            ">1",
+            "<=1.5",
+        ] {
+            let identifier = x.to_owned().as_match().unwrap().into_identifier().unwrap();
+            match identifier.pattern {
+                Pattern::Exact(s) => assert_eq!(s, x.to_lowercase()),
+                p => panic!("unexpected pattern for {} - {:?}", x, p),
+            }
+        }
+
+        let x = "\"foo*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i\"foo*");
+
+        let x = "*foo\"".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i*foo\"");
     }
 
     #[test]
