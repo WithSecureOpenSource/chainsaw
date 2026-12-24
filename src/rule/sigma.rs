@@ -455,7 +455,13 @@ fn parse_identifier(value: &Yaml, modifiers: &HashSet<String>) -> Result<Yaml> {
             } else if modifiers.contains("contains") {
                 match s.as_contains() {
                     Some(s) => Yaml::String(s),
-                    None => Yaml::String(s.as_regex(true).expect("unsupported regex")),
+                    None => Yaml::String(format!(
+                        "i?(?s){}",
+                        s.as_regex(true)
+                            .expect("unsupported regex")
+                            .strip_prefix("i?")
+                            .expect("invalid regex")
+                    )),
                 }
             } else if modifiers.contains("endswith") {
                 match s.as_endswith() {
@@ -1231,6 +1237,21 @@ mod tests {
         "#;
         let yaml: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
         let mods = HashSet::from_iter(vec!["endswith".to_owned()]);
+        let yaml = parse_identifier(&yaml, &mods).unwrap();
+        assert_eq!(yaml, expected);
+
+        let rule = r#"
+            baz:
+            - i?(?s)a.*c
+        "#;
+        let expected: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
+
+        let rule = r#"
+            baz:
+            - 'a*c'
+        "#;
+        let yaml: serde_yaml::Value = serde_yaml::from_str(rule).unwrap();
+        let mods = HashSet::from_iter(vec!["contains".to_owned()]);
         let yaml = parse_identifier(&yaml, &mods).unwrap();
         assert_eq!(yaml, expected);
     }
