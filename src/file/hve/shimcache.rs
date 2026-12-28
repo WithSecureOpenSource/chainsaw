@@ -472,7 +472,7 @@ mod windows7x64_windows2008r2_cache {
         let entry_count = u32::from_le_bytes(
             shimcache_bytes
                 .get(index..index + 4)
-                .expect("could not index shimcache bytes")
+                .ok_or_else(|| anyhow!("Truncated Windows 7 shimcache header"))?
                 .try_into()?,
         ) as usize;
         if entry_count == 0 {
@@ -541,15 +541,13 @@ mod windows7x64_windows2008r2_cache {
             ) as usize;
             index += 8;
 
-            let path = utf16_to_string(
-                shimcache_bytes
-                    .get(path_offset..path_offset + path_size)
-                    .ok_or_else(e)?,
-            )?
-            .replace(r"\??\", "");
+            let path_end = path_offset.checked_add(path_size).ok_or_else(e)?;
+            let path = utf16_to_string(shimcache_bytes.get(path_offset..path_end).ok_or_else(e)?)?
+                .replace(r"\??\", "");
+            let data_end = data_offset.checked_add(data_size).ok_or_else(e)?;
             let data = Some(
                 shimcache_bytes
-                    .get(data_offset..data_offset + data_size)
+                    .get(data_offset..data_end)
                     .ok_or_else(e)?
                     .to_vec(),
             );
@@ -596,7 +594,7 @@ mod windows7x86_cache {
         let entry_count = u32::from_le_bytes(
             shimcache_bytes
                 .get(index..index + 4)
-                .expect("could not index shimcache bytes")
+                .ok_or_else(|| anyhow!("Truncated Windows 7 shimcache header"))?
                 .try_into()?,
         ) as usize;
         if entry_count == 0 {
@@ -663,15 +661,13 @@ mod windows7x86_cache {
             ) as usize;
             index += 4;
 
-            let path = utf16_to_string(
-                shimcache_bytes
-                    .get(path_offset..path_offset + path_size)
-                    .ok_or_else(e)?,
-            )?
-            .replace(r"\??\", "");
+            let path_end = path_offset.checked_add(path_size).ok_or_else(e)?;
+            let path = utf16_to_string(shimcache_bytes.get(path_offset..path_end).ok_or_else(e)?)?
+                .replace(r"\??\", "");
+            let data_end = data_offset.checked_add(data_size).ok_or_else(e)?;
             let data = Some(
                 shimcache_bytes
-                    .get(data_offset..data_offset + data_size)
+                    .get(data_offset..data_end)
                     .ok_or_else(e)?
                     .to_vec(),
             );
@@ -838,5 +834,35 @@ mod windows_xp_cache {
 
     pub fn parse(_shimcache_bytes: &[u8], _controlset: u32) -> crate::Result<Vec<ShimcacheEntry>> {
         bail!("Windows XP shimcache parsing not supported!");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows7_truncated_header_returns_err() {
+        let short = [0xee, 0xc0, 0xdc, 0xba];
+        assert!(windows7x64_windows2008r2_cache::parse(&short, 1).is_err());
+        assert!(windows7x86_cache::parse(&short, 1).is_err());
+    }
+
+    #[test]
+    fn windows7_x64_offset_overflow_returns_err() {
+        let mut buf = vec![0u8; 128 + 48];
+        buf[0..4].copy_from_slice(&0xbadc0feeu32.to_le_bytes());
+        buf[4..8].copy_from_slice(&1u32.to_le_bytes());
+        let e = 128;
+        buf[e..e + 2].copy_from_slice(&4u16.to_le_bytes()); // path_size
+        buf[e + 8..e + 16].copy_from_slice(&u64::MAX.to_le_bytes()); // path_offset
+        assert!(windows7x64_windows2008r2_cache::parse(&buf, 1).is_err());
+
+        let mut buf2 = vec![0u8; 128 + 48];
+        buf2[0..4].copy_from_slice(&0xbadc0feeu32.to_le_bytes());
+        buf2[4..8].copy_from_slice(&1u32.to_le_bytes());
+        buf2[e + 32..e + 40].copy_from_slice(&4u64.to_le_bytes()); // data_size
+        buf2[e + 40..e + 48].copy_from_slice(&u64::MAX.to_le_bytes()); // data_offset
+        assert!(windows7x64_windows2008r2_cache::parse(&buf2, 1).is_err());
     }
 }
