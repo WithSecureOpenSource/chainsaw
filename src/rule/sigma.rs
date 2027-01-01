@@ -238,16 +238,10 @@ impl Match for String {
         Some(format!("i*{}", unescape(self)))
     }
     fn as_match(&self) -> Option<String> {
-        if self.starts_with('\'') && self.ends_with('\'') {
-            return Some(format!("i\"{}\"", unescape(self)));
-        }
-        if self.starts_with('"') && self.ends_with('"') {
-            return Some(format!("i\'{}\'", unescape(self)));
-        }
         let len = self.len();
+        let mut start = 0;
+        let mut end = len;
         if len > 1 {
-            let mut start = 0;
-            let mut end = len;
             if self.starts_with('*') {
                 start += 1;
             }
@@ -264,14 +258,22 @@ impl Match for String {
                     end -= 1;
                 }
             }
-            // NOTE: Nested wildcards are handled in regex as this is the only supported approach
-            // via Tau
-            if self[start..end].contains('*') || self[start..end].contains('?') {
-                return None;
-            }
         }
-        if self.starts_with(['=', '<', '>']) {
-            return Some(format!("i'{}'", unescape(self)));
+        // NOTE: Nested wildcards are handled in regex as this is the only supported approach
+        // via Tau
+        if self != "*" && (self[start..end].contains('*') || self[start..end].contains('?')) {
+            return None;
+        }
+        if start == 0 && end == len {
+            if self.starts_with('\'') && self.ends_with('\'') {
+                return Some(format!("i\"{}\"", unescape(self)));
+            }
+            if self.starts_with('"') && self.ends_with('"') {
+                return Some(format!("i'{}'", unescape(self)));
+            }
+            if self.starts_with(['=', '<', '>']) {
+                return Some(format!("i'{}'", unescape(self)));
+            }
         }
         Some(format!("i{}", unescape(self)))
     }
@@ -1132,11 +1134,104 @@ mod tests {
         let x = ">1".to_owned();
         assert_eq!(x.as_match().unwrap(), "i'>1'");
 
+        let x = "=1*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i=1*");
+        let x = "<1*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i<1*");
+        let x = ">1*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i>1*");
+
+        let x = "*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i*");
+        let x = "\"".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i'\"'");
+        let x = "'".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i\"'\"");
+
         // NOTE: These are none as we need to write regex to support them...
         let x = "foo*bar".to_owned();
         assert!(x.as_match().is_none());
         let x = "foo?bar".to_owned();
         assert!(x.as_match().is_none());
+        let x = "\"*\\evil.exe\"".to_owned();
+        assert!(x.as_match().is_none());
+        let x = "'foo*bar'".to_owned();
+        assert!(x.as_match().is_none());
+        let x = "\"foo?bar\"".to_owned();
+        assert!(x.as_match().is_none());
+        let x = "?".to_owned();
+        assert!(x.as_match().is_none());
+    }
+
+    #[test]
+    fn test_match_wildcards_solve() {
+        let cases: &[(&str, &str, bool)] = &[
+            ("\"*\\evil.exe\"", "\"C:\\Users\\bob\\evil.exe\"", true),
+            ("\"*\\evil.exe\"", "C:\\Users\\bob\\evil.exe", false),
+            (
+                "\"C:\\Program Files*\\app.exe\"",
+                "\"C:\\Program Files (x86)\\app.exe\"",
+                true,
+            ),
+            (
+                "\"C:\\Users\\\\*\\evil.exe\"",
+                "\"C:\\Users\\bob\\evil.exe\"",
+                true,
+            ),
+            (
+                "\"C:\\Users\\*\\evil.exe\"",
+                "\"C:\\Users*\\evil.exe\"",
+                true,
+            ),
+            (
+                "\"C:\\Users\\*\\evil.exe\"",
+                "\"C:\\Users\\bob\\evil.exe\"",
+                false,
+            ),
+            ("'foo*bar'", "'fooxbar'", true),
+            ("\"foo?bar\"", "\"fooxbar\"", true),
+            ("=1*", "=123", true),
+            ("=1*", "=234", false),
+            (">1*", ">123", true),
+            ("<1*", "<123", true),
+            ("?", "a", true),
+            ("?", "", false),
+            ("?", "ab", false),
+            ("\"foobar\"", "\"foobar\"", true),
+            ("\"foobar\"", "foobar", false),
+            ("'foobar'", "'foobar'", true),
+            ("=1", "=1", true),
+            ("\"", "\"", true),
+            ("'", "'", true),
+        ];
+
+        for (pattern, value, expected) in cases {
+            let mut selection = Mapping::new();
+            selection.insert(
+                Yaml::String("field".to_owned()),
+                Yaml::String((*pattern).to_owned()),
+            );
+            let mut identifiers = Mapping::new();
+            identifiers.insert(
+                Yaml::String("selection".to_owned()),
+                Yaml::Mapping(selection),
+            );
+            let detection = Detection {
+                condition: Some(Yaml::String("selection".to_owned())),
+                identifiers,
+            };
+            let tau_map = detections_to_tau(detection).unwrap();
+            let det: tau_engine::core::Detection =
+                serde_yaml::from_value(tau_map.get("detection").unwrap().clone()).unwrap();
+            let doc = serde_json::json!({ "field": value });
+            assert_eq!(
+                tau_engine::solve(&det, &doc),
+                *expected,
+                "pattern {:?} against {:?}",
+                pattern,
+                value
+            );
+        }
     }
 
     #[test]
