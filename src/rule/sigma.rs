@@ -238,39 +238,36 @@ impl Match for String {
         Some(format!("i*{}", unescape(self)))
     }
     fn as_match(&self) -> Option<String> {
+        let mut start = 0;
+        let mut end = self.len();
+        if self.starts_with('*') {
+            start += 1;
+        }
+        if start < end && self.ends_with('*') {
+            let mut count = 0;
+            for c in self.chars().rev().skip(1) {
+                if c == '\\' {
+                    count += 1;
+                } else {
+                    break;
+                }
+            }
+            if count % 2 == 0 {
+                end -= 1;
+            }
+        }
+        // NOTE: Nested wildcards are handled in regex as this is the only supported approach
+        // via Tau
+        if self[start..end].contains('*') || self[start..end].contains('?') {
+            return None;
+        }
         if self.starts_with('\'') && self.ends_with('\'') {
             return Some(format!("i\"{}\"", unescape(self)));
         }
         if self.starts_with('"') && self.ends_with('"') {
             return Some(format!("i\'{}\'", unescape(self)));
         }
-        let len = self.len();
-        if len > 1 {
-            let mut start = 0;
-            let mut end = len;
-            if self.starts_with('*') {
-                start += 1;
-            }
-            if self.ends_with('*') {
-                let mut count = 0;
-                for c in self.chars().rev().skip(1) {
-                    if c == '\\' {
-                        count += 1;
-                    } else {
-                        break;
-                    }
-                }
-                if count % 2 == 0 {
-                    end -= 1;
-                }
-            }
-            // NOTE: Nested wildcards are handled in regex as this is the only supported approach
-            // via Tau
-            if self[start..end].contains('*') || self[start..end].contains('?') {
-                return None;
-            }
-        }
-        if self.starts_with(['=', '<', '>']) {
+        if self.starts_with(['=', '<', '>']) && !self.ends_with('*') {
             return Some(format!("i'{}'", unescape(self)));
         }
         Some(format!("i{}", unescape(self)))
@@ -1131,11 +1128,30 @@ mod tests {
         assert_eq!(x.as_match().unwrap(), "i'<1'");
         let x = ">1".to_owned();
         assert_eq!(x.as_match().unwrap(), "i'>1'");
+        let x = "=1*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i=1*");
+        let x = "<1*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i<1*");
+        let x = ">1*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i>1*");
+
+        let x = "*".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i*");
+        let x = "\"".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i'\"'");
+        let x = "'".to_owned();
+        assert_eq!(x.as_match().unwrap(), "i\"'\"");
 
         // NOTE: These are none as we need to write regex to support them...
         let x = "foo*bar".to_owned();
         assert!(x.as_match().is_none());
         let x = "foo?bar".to_owned();
+        assert!(x.as_match().is_none());
+        let x = "'foo*bar'".to_owned();
+        assert!(x.as_match().is_none());
+        let x = "'foo?bar'".to_owned();
+        assert!(x.as_match().is_none());
+        let x = "?".to_owned();
         assert!(x.as_match().is_none());
     }
 
