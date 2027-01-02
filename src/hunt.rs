@@ -74,7 +74,7 @@ pub struct Hit {
 }
 
 pub struct Detections<'a> {
-    pub hits: SmallVec<[Hit; 1]>,
+    pub hits: SmallVec<Hit, 1>,
     pub kind: Kind<'a>,
 }
 
@@ -838,7 +838,7 @@ impl Hunter {
                         (FileKind::Esedb, esedb.into())
                     }
                 };
-                let mut hits = smallvec::smallvec![];
+                let mut hits = SmallVec::new();
                 for hunt in &self.inner.hunts {
                     if hunt.file != kind {
                         continue;
@@ -1084,14 +1084,14 @@ impl Hunter {
                     }
                     timestamps.sort();
                     detections.push(Detections {
-                        hits: smallvec::smallvec![Hit {
+                        hits: SmallVec::from([Hit {
                             hunt: hid,
                             rule: rid,
                             timestamp: timestamps
                                 .into_iter()
                                 .next()
                                 .expect("failed to get timestamp"),
-                        }],
+                        }]),
                         kind: Kind::Aggregate { documents },
                     });
                 }

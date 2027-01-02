@@ -19,7 +19,7 @@ chrono = "0.4"
 chrono-tz = { version = "0.10", features = ["serde"] }
 clap = { version = "4.0", features = ["derive"] }
 crossterm = "0.29"
-evtx = { version = "0.17", default-features = false }
+evtx = { version = "0.18", default-features = false }
 indicatif = "0.18"
 lazy_static = "1.4.0"
 libesedb = "0.2.4"
@@ -35,7 +35,7 @@ rustc-hash = "2.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["raw_value"] }
 serde_yaml = "0.9"
-smallvec = "1.11"
+smallvec = "2.0"
 tau-engine = { version = "1.0", features = ["core", "json", "sync"] }
 tempfile = "3.2"
 terminal_size = "0.4"
